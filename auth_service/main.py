@@ -9,7 +9,8 @@ USERS = {
     "bob@example.com": {"password": "bob123", "id": 2},
 }
 
-@app.post("/login")
+@app.post("/login") #Виправили на POST
+
 async def login(email: str, password: str, response: Response):
     user = USERS.get(email)
     if not user or user["password"] != password:
