@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 app = FastAPI(title="AuthService")
 
@@ -9,14 +10,19 @@ USERS = {
     "bob@example.com": {"password": "bob123", "id": 2},
 }
 
-@app.post("/login") #Виправили на POST
+class LoginRequest(BaseModel):
+    email: str
+    password: str
 
-async def login(email: str, password: str, response: Response):
+@app.post("/login")     
+async def login(data: LoginRequest, response: Response):
+    email = data.email
+    password = data.password
+
     user = USERS.get(email)
     if not user or user["password"] != password:
         return JSONResponse({"message": "invalid credentials"}, status_code=200)
 
-    # TOKЕН спрощений (НЕ використовуйте так у проді!)
     token = f"fake-token-for-{email}"
 
     return {"accessToken": token, "userId": user["id"]}
