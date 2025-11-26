@@ -21,7 +21,9 @@ async def login(data: LoginRequest, response: Response):
 
     user = USERS.get(email)
     if not user or user["password"] != password:
-        return JSONResponse({"message": "invalid credentials"}, status_code=200)
+        return JSONResponse({"message": "invalid credentials"},
+        status_code=401
+        )
 
     token = f"fake-token-for-{email}"
 
