@@ -1,5 +1,7 @@
+import secrets
 from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 app = FastAPI(title="AuthService")
 
@@ -9,25 +11,52 @@ USERS = {
     "bob@example.com": {"password": "bob123", "id": 2},
 }
 
-@app.get("/login")
-async def login(email: str, password: str, response: Response):
+TOKENS = {}
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+@app.post("/login")
+async def login(data: LoginRequest, response: Response):
+    email = data.email
+    password = data.password
+
     user = USERS.get(email)
     if not user or user["password"] != password:
-        return JSONResponse({"message": "invalid credentials"}, status_code=200)
+        return JSONResponse(
+            {"message": "invalid credentials"},
+            status_code=401
+        )
 
-    # TOKЕН спрощений (НЕ використовуйте так у проді!)
-    token = f"fake-token-for-{email}"
+    token = secrets.token_urlsafe(32)
+    TOKENS[token] = email
 
     return {"accessToken": token, "userId": user["id"]}
+
 
 @app.get("/whoami")
 async def whoami(authorization: str | None = None):
     """
     Стверджується, що токен подається як Bearer у заголовку Authorization.
     """
-    if not authorization or not authorization.startswith("Bearer "):
-        return JSONResponse({"error": "missing or invalid token"}, status_code=200)
-    token = authorization.removeprefix("Bearer ")
-    # Немає перевірки підпису/строку дії — навчальний спрощений варіант
-    email = token.replace("fake-token-for-", "")
+
+    if not authorization:
+        return JSONResponse({"error": "missing or invalid token"}, status_code=401)
+
+    # Строга перевірка префікса "Bearer"
+    parts = authorization.split(" ", 1)
+    if len(parts) != 2 or parts[0] != "Bearer":
+        return JSONResponse({"error": "invalid token prefix"}, status_code=401)
+
+    token = parts[1]
+
+    # Перевірка токена у внутрішньому сховищі
+    email = TOKENS.get(token)
+    if not email:
+        return JSONResponse({"error": "invalid token"}, status_code=401)
+
     return {"email": email}
+
