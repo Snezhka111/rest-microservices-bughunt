@@ -15,18 +15,38 @@ async def create_order(payload: dict, authorization: str | None = Header(default
     """
     Очікуваний payload: {"productId": int, "qty": int}
     """
-    # (Намагаємось) перевірити токен
-    async with httpx.AsyncClient() as client:
-        _ = await client.get(f"{AUTH_URL}/whoami", headers={"Authorization": authorization or ""})
 
+    # 🛠 Виправлення помилки №7:
+    # Тепер сервіс перевіряє відповідь AUTH і не створює замовлення при помилці.
+    async with httpx.AsyncClient() as client:
+        try:
+            auth_resp = await client.get(
+                f"{AUTH_URL}/whoami",
+                headers={"Authorization": authorization or ""}
+            )
+        except Exception:
+            return JSONResponse(
+                {"error": "auth service unavailable"},
+                status_code=503
+            )
+
+    if auth_resp.status_code != 200:
+        return JSONResponse(
+            {"error": "unauthorized"},
+            status_code=401
+        )
+
+    # Якщо AUTH пройшов — створюємо замовлення
     order = {
         "order_id": len(ORDERS) + 1,
         "product_id": payload.get("productId"),
         "quantity": payload.get("qty"),
         "status": "created",
     }
+
     ORDERS.append(order)
     return JSONResponse(order, status_code=201)
+
 
 @app.get("/orders")
 async def list_orders():
