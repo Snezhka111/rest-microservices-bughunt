@@ -10,14 +10,13 @@ PRODUCT_URL = os.getenv("PRODUCT_URL", "http://localhost:8002")
 
 ORDERS: list[dict] = []
 
+
 @app.post("/orders")
 async def create_order(payload: dict, authorization: str | None = Header(default=None)):
     """
     Очікуваний payload: {"productId": int, "qty": int}
     """
 
-    # 🛠 Виправлення помилки №7:
-    # Тепер сервіс перевіряє відповідь AUTH і не створює замовлення при помилці.
     async with httpx.AsyncClient() as client:
         try:
             auth_resp = await client.get(
@@ -36,7 +35,32 @@ async def create_order(payload: dict, authorization: str | None = Header(default
             status_code=401
         )
 
-    # Якщо AUTH пройшов — створюємо замовлення
+    product_id = payload.get("productId")
+
+    async with httpx.AsyncClient() as client:
+        try:
+            product_resp = await client.get(f"{PRODUCT_URL}/products/{product_id}")
+        except Exception:
+            return JSONResponse(
+                {"error": "product service unavailable"},
+                status_code=503
+            )
+
+    if product_resp.status_code != 200:
+        # товар не знайдено
+        return JSONResponse(
+            {"error": "product not found"},
+            status_code=404
+        )
+
+    product = product_resp.json()
+
+    if product.get("inStock") == 0:
+        return JSONResponse(
+            {"error": "out of stock"},
+            status_code=400
+        )
+
     order = {
         "order_id": len(ORDERS) + 1,
         "product_id": payload.get("productId"),
