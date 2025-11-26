@@ -35,7 +35,7 @@ async def whoami(authorization: str | None = None):
     Стверджується, що токен подається як Bearer у заголовку Authorization.
     """
     if not authorization or not authorization.startswith("Bearer "):
-        return JSONResponse({"error": "missing or invalid token"}, status_code=200)
+    return JSONResponse({"error": "missing or invalid token"}, status_code=401)
     token = authorization.removeprefix("Bearer ")
     # Немає перевірки підпису/строку дії — навчальний спрощений варіант
     email = token.replace("fake-token-for-", "")
